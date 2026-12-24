@@ -1410,5 +1410,36 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(intentarIniciativa, 2 * 60 * 1000);
 </script>
+ <script>
+(function () {
+  const HAY_JAPONES = /[\u3040-\u30ff\u4e00-\u9fff]/;
+  const NOTA = "\n\n[Служебная пометка приложения, не упоминай её. Ответь по-русски, но вплети в речь японский: минимум одну короткую живую фразу и одно-два слова, с чтением каной и переводом, например 後悔 (こうかい — сожаление). Они должны быть частью мысли, а не справкой в конце. Исключение: ей сейчас по-настоящему плохо.]";
+
+  generar = async function (conv, textoUsuario, historial) {
+    const t0 = Date.now();
+    const modo = modoDe(conv);
+    const personaje = armarPersonaje(modo, conv, textoUsuario);
+    const mensaje = textoUsuario + (modo === "leccion" ? "" : NOTA);
+    let data = await pedir({ message: mensaje, history: historial, personaje: personaje }, 90000);
+
+    // Si no hay ni un signo japonés, pide reescribir la respuesta una vez
+    if (modo !== "leccion" && String(data.reply).length > 60 && !HAY_JAPONES.test(data.reply)) {
+      try {
+        const d2 = await pedir({
+          message: mensaje + "\n\n[Черновик твоего ответа: «" + data.reply + "» В нём нет японского. Перепиши его, сохранив мысль и тон, и вплети японскую фразу и слова. Пришли только готовый ответ.]",
+          history: historial, personaje: personaje
+        }, 60000);
+        if (HAY_JAPONES.test(d2.reply)) data = d2;
+      } catch (e) {}
+    }
+
+    return {
+      id: uid(), rol: "model", texto: data.reply, t: Date.now(),
+      modelo: data.modelo + " · v3", ms: data.ms, fallos: data.fallos, tot: Date.now() - t0,
+      cortado: data.fin === "MAX_TOKENS"
+    };
+  };
+})();
+</script>
 </body>
 </html>
